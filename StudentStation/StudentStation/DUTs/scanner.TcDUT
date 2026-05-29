@@ -1,0 +1,12 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.12">
+  <DUT Name="scanner" Id="{021b2731-eed1-4df1-99a1-6df6dc1031f4}">
+    <Declaration><![CDATA[TYPE scanner :
+STRUCT
+	color: INT;
+	part: INT;
+END_STRUCT
+END_TYPE
+]]></Declaration>
+  </DUT>
+</TcPlcObject>

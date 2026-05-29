@@ -1,0 +1,14 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.12">
+  <DUT Name="Table" Id="{2aca2e92-11ac-491f-b40f-c0e0aee0ada8}">
+    <Declaration><![CDATA[TYPE Table :
+STRUCT
+	contaner: part; 
+	plate: part;
+	cylinder:part;
+	octagon:part;
+END_STRUCT
+END_TYPE
+]]></Declaration>
+  </DUT>
+</TcPlcObject>

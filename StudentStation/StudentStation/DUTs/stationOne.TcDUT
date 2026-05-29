@@ -1,0 +1,15 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.12">
+  <DUT Name="stationOne" Id="{514a5896-28de-4a32-ae16-aaccd2f784ed}">
+    <Declaration><![CDATA[TYPE stationOne :
+STRUCT
+	Storage1: storageOne;
+	Storage2: storageOne;
+	Storage3: storageOne;
+END_STRUCT
+END_TYPE
+
+
+]]></Declaration>
+  </DUT>
+</TcPlcObject>

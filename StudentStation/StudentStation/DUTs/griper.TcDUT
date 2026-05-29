@@ -1,0 +1,12 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.12">
+  <DUT Name="griper" Id="{50e96172-7d36-4345-9b0d-ca411192f632}">
+    <Declaration><![CDATA[TYPE griper:
+STRUCT
+	color: INT;
+	part: INT;
+END_STRUCT
+END_TYPE
+]]></Declaration>
+  </DUT>
+</TcPlcObject>

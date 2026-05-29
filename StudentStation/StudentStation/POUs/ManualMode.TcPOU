@@ -1,0 +1,584 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <POU Name="ManualMode" Id="{d27c2ffc-999e-4626-adc9-1f8f30746a1e}" SpecialFunc="None">
+    <Declaration><![CDATA[PROGRAM ManualMode
+VAR
+	// Instances of ABB function blocks (removed Goto blocks, kept others)
+    PickLeaveBuffer: ABBPickLeaveBuffer;
+    PickLeaveContainerAGV: ABBPickLeaveContainerAGV;
+    PickLeaveContaineronTable: ABBPickLeaveContaineronTable;
+    PickLeaveScanner: ABBPickLeaveScanner;
+    ScanContainer: ABBScanContainer;
+    Assemble: ABBAssemble;
+
+    // Manual mode buttons and dropdown
+    mwLocationID: INT := 1; // 1: Buffer, 2: Scanner, 3: Table, 4: AGV
+    mwGotoBufferID: INT := 1; // 1: Buffer 1, 2: Buffer 2, 3: Buffer 3 (used only for Buffer location)
+    btnPick: BOOL;
+    btnLeave: BOOL;
+    btnScan: BOOL;
+    btnAssemble: BOOL;
+    btnScanBuffers: BOOL;
+    btnRequestMissingParts: BOOL;
+    btnSendToAGV: BOOL;
+
+    // Latch variables to hold button states
+    latchPick: BOOL;
+    latchLeave: BOOL;
+    latchScan: BOOL;
+    latchAssemble: BOOL;
+    latchScanBuffers: BOOL;
+    latchRequestMissingParts: BOOL;
+    latchSendToAGV: BOOL;
+
+    // State machine for pick/leave operations
+    operationState: INT; // 0: Idle, 1: Move to starting position, 2: Perform pick/leave
+    selectedAction: BOOL; // TRUE for Pick, FALSE for Leave
+
+    // Variables to determine robot position
+    currentBufferID: INT;
+    atBuffer: BOOL;
+    atScanner: BOOL;
+    atTable: BOOL;
+    atAGV: BOOL;
+
+    // Define position coordinates as constants
+    Bufferhome_X: INT := -185;
+    Bufferhome_Y: INT := 250;
+    Scannerhome_X: INT := -185;
+    Scannerhome_Y: INT := 180;
+    Tablehome_X: INT := -185;
+    Tablehome_Y: INT := 350;
+    AGVPOShome_X: INT := 315;
+    AGVPOShome_Y: INT := 180;
+    Storage1_X: INT := -315;
+    Storage1_Y: INT := 180;
+    Storage2_X: INT := -315;
+    Storage2_Y: INT := 350;
+    Storage3_X: INT := -60;
+    Storage3_Y: INT := 180;
+
+    // State machine for scanning buffers
+    scanState: INT;
+    scanBufferID: INT;
+    scannedColor: STRING;
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[// Only execute if in Manual Mode
+IF NOT GVL.bAutoMode THEN
+    // Set station status to manual mode
+    GVL.mwStationStatus := 400;
+
+    // Determine robot's current position
+    atBuffer := FALSE;
+    atScanner := FALSE;
+    atTable := FALSE;
+    atAGV := FALSE;
+    currentBufferID := 0;
+
+    // Check if at a buffer
+    IF CommData.mwXaxis = Storage1_X AND CommData.mwYaxis = Storage1_Y THEN
+        atBuffer := TRUE;
+        currentBufferID := 1;
+    ELSIF CommData.mwXaxis = Storage2_X AND CommData.mwYaxis = Storage2_Y THEN
+        atBuffer := TRUE;
+        currentBufferID := 2;
+    ELSIF CommData.mwXaxis = Storage3_X AND CommData.mwYaxis = Storage3_Y THEN
+        atBuffer := TRUE;
+        currentBufferID := 3;
+    ELSE
+        atBuffer := FALSE;
+        currentBufferID := 0;
+    END_IF;
+
+    // Check if at scanner
+    IF CommData.mwXaxis = Scannerhome_X AND CommData.mwYaxis = Scannerhome_Y THEN
+        atScanner := TRUE;
+    END_IF;
+
+    // Check if at table
+    IF CommData.mwXaxis = Tablehome_X AND CommData.mwYaxis = Tablehome_Y THEN
+        atTable := TRUE;
+    END_IF;
+
+    // Check if at AGV
+    IF CommData.mwXaxis = AGVPOShome_X AND CommData.mwYaxis = AGVPOShome_Y THEN
+        atAGV := TRUE;
+    END_IF;
+
+    // Handle Pick operation
+    IF btnPick THEN
+        latchPick := TRUE;
+        selectedAction := TRUE; // Pick
+        operationState := 0; // Reset state machine
+        CommData.mxGripper := FALSE; // Reset gripper state
+    END_IF;
+    IF latchPick AND NOT CommData.mxABBExecuting THEN
+        CASE operationState OF
+            0: // Determine starting position and move there
+                CASE mwLocationID OF
+                    1: // Buffer
+                        CommData.mwABBPosXaxis := Bufferhome_X;
+                        CommData.mwABBPosYaxis := Bufferhome_Y;
+                    2: // Scanner
+                        CommData.mwABBPosXaxis := Scannerhome_X;
+                        CommData.mwABBPosYaxis := Scannerhome_Y;
+                    3: // Table
+                        CommData.mwABBPosXaxis := Tablehome_X;
+                        CommData.mwABBPosYaxis := Tablehome_Y;
+                    4: // AGV
+                        CommData.mwABBPosXaxis := AGVPOShome_X;
+                        CommData.mwABBPosYaxis := AGVPOShome_Y;
+                    ELSE
+                        CommData.mwABBPosXaxis := Bufferhome_X;
+                        CommData.mwABBPosYaxis := Bufferhome_Y;
+                END_CASE;
+                CommData.mxStartABB := TRUE;
+                IF ABS(CommData.mwXaxis - CommData.mwABBPosXaxis) <= 1 AND ABS(CommData.mwYaxis - CommData.mwABBPosYaxis) <= 1 THEN
+                    CommData.mxStartABB := FALSE;
+                    operationState := 1; // Move to perform action
+                END_IF;
+
+            1: // Perform pick action
+                CASE mwLocationID OF
+                    1: // Buffer
+                        PickLeaveBuffer.mxEnable := TRUE;
+                        PickLeaveBuffer.mxPick := TRUE;
+                        PickLeaveBuffer.mwBufferID := mwGotoBufferID;
+                        PickLeaveBuffer(); // Explicit call
+                        IF PickLeaveBuffer.mxDone THEN
+                            PickLeaveBuffer.mxEnable := FALSE;
+                            latchPick := FALSE;
+                            operationState := 0;
+                            CommData.mxGripper := TRUE; // Update gripper state
+                        ELSIF PickLeaveBuffer.mxError THEN
+                            PickLeaveBuffer.mxEnable := FALSE;
+                            latchPick := FALSE;
+                            operationState := 0;
+                        END_IF;
+                    2: // Scanner
+                        PickLeaveScanner.mxEnable := TRUE;
+                        PickLeaveScanner.mxPick := TRUE;
+                        PickLeaveScanner(); // Explicit call
+                        IF PickLeaveScanner.mxDone THEN
+                            PickLeaveScanner.mxEnable := FALSE;
+                            latchPick := FALSE;
+                            operationState := 0;
+                            CommData.mxGripper := TRUE;
+                        ELSIF PickLeaveScanner.mxError THEN
+                            PickLeaveScanner.mxEnable := FALSE;
+                            latchPick := FALSE;
+                            operationState := 0;
+                        END_IF;
+                    3: // Table
+                        PickLeaveContaineronTable.mxEnable := TRUE;
+                        PickLeaveContaineronTable.mxPick := TRUE;
+                        PickLeaveContaineronTable(); // Explicit call
+                        IF PickLeaveContaineronTable.mxDone THEN
+                            PickLeaveContaineronTable.mxEnable := FALSE;
+                            latchPick := FALSE;
+                            operationState := 0;
+                            CommData.mxGripper := TRUE;
+                        ELSIF PickLeaveContaineronTable.mxError THEN
+                            PickLeaveContaineronTable.mxEnable := FALSE;
+                            latchPick := FALSE;
+                            operationState := 0;
+                        END_IF;
+                    4: // AGV
+                        PickLeaveContainerAGV.mxEnable := TRUE;
+                        PickLeaveContainerAGV.mxPick := TRUE;
+                        PickLeaveContainerAGV(); // Explicit call
+                        IF PickLeaveContainerAGV.mxDone THEN
+                            PickLeaveContainerAGV.mxEnable := FALSE;
+                            latchPick := FALSE;
+                            operationState := 0;
+                            CommData.mxGripper := TRUE;
+                        ELSIF PickLeaveContainerAGV.mxError THEN
+                            PickLeaveContainerAGV.mxEnable := FALSE;
+                            latchPick := FALSE;
+                            operationState := 0;
+                        END_IF;
+                END_CASE;
+        END_CASE;
+    END_IF;
+
+    // Handle Leave operation
+    IF btnLeave THEN
+        latchLeave := TRUE;
+        selectedAction := FALSE; // Leave
+        operationState := 0; // Reset state machine
+    END_IF;
+    IF latchLeave AND NOT CommData.mxABBExecuting THEN
+        CASE operationState OF
+            0: // Determine starting position and move there
+                CASE mwLocationID OF
+                    1: // Buffer
+                        CommData.mwABBPosXaxis := Bufferhome_X;
+                        CommData.mwABBPosYaxis := Bufferhome_Y;
+                    2: // Scanner
+                        CommData.mwABBPosXaxis := Scannerhome_X;
+                        CommData.mwABBPosYaxis := Scannerhome_Y;
+                    3: // Table
+                        CommData.mwABBPosXaxis := Tablehome_X;
+                        CommData.mwABBPosYaxis := Tablehome_Y;
+                    4: // AGV
+                        CommData.mwABBPosXaxis := AGVPOShome_X;
+                        CommData.mwABBPosYaxis := AGVPOShome_Y;
+                    ELSE
+                        CommData.mwABBPosXaxis := Bufferhome_X;
+                        CommData.mwABBPosYaxis := Bufferhome_Y;
+                END_CASE;
+                CommData.mxStartABB := TRUE;
+                IF ABS(CommData.mwXaxis - CommData.mwABBPosXaxis) <= 1 AND ABS(CommData.mwYaxis - CommData.mwABBPosYaxis) <= 1 THEN
+                    CommData.mxStartABB := FALSE;
+                    operationState := 1; // Move to perform action
+                END_IF;
+
+            1: // Perform leave action
+                CASE mwLocationID OF
+                    1: // Buffer
+                        PickLeaveBuffer.mxEnable := TRUE;
+                        PickLeaveBuffer.mxPick := FALSE;
+                        PickLeaveBuffer.mwBufferID := mwGotoBufferID;
+                        PickLeaveBuffer(); // Explicit call
+                        IF PickLeaveBuffer.mxDone THEN
+                            PickLeaveBuffer.mxEnable := FALSE;
+                            latchLeave := FALSE;
+                            operationState := 0;
+                            CommData.mxGripper := FALSE; // Update gripper state
+                        ELSIF PickLeaveBuffer.mxError THEN
+                            PickLeaveBuffer.mxEnable := FALSE;
+                            latchLeave := FALSE;
+                            operationState := 0;
+                        END_IF;
+                    2: // Scanner
+                        PickLeaveScanner.mxEnable := TRUE;
+                        PickLeaveScanner.mxPick := FALSE;
+                        PickLeaveScanner(); // Explicit call
+                        IF PickLeaveScanner.mxDone THEN
+                            PickLeaveScanner.mxEnable := FALSE;
+                            latchLeave := FALSE;
+                            operationState := 0;
+                            CommData.mxGripper := FALSE;
+                        ELSIF PickLeaveScanner.mxError THEN
+                            PickLeaveScanner.mxEnable := FALSE;
+                            latchLeave := FALSE;
+                            operationState := 0;
+                        END_IF;
+                    3: // Table
+                        PickLeaveContaineronTable.mxEnable := TRUE;
+                        PickLeaveContaineronTable.mxPick := FALSE;
+                        PickLeaveContaineronTable(); // Explicit call
+                        IF PickLeaveContaineronTable.mxDone THEN
+                            PickLeaveContaineronTable.mxEnable := FALSE;
+                            latchLeave := FALSE;
+                            operationState := 0;
+                            CommData.mxGripper := FALSE;
+                        ELSIF PickLeaveContaineronTable.mxError THEN
+                            PickLeaveContaineronTable.mxEnable := FALSE;
+                            latchLeave := FALSE;
+                            operationState := 0;
+                        END_IF;
+                    4: // AGV
+                        PickLeaveContainerAGV.mxEnable := TRUE;
+                        PickLeaveContainerAGV.mxPick := FALSE;
+                        PickLeaveContainerAGV(); // Explicit call
+                        IF PickLeaveContainerAGV.mxDone THEN
+                            PickLeaveContainerAGV.mxEnable := FALSE;
+                            latchLeave := FALSE;
+                            operationState := 0;
+                            CommData.mxGripper := FALSE;
+                        ELSIF PickLeaveContainerAGV.mxError THEN
+                            PickLeaveContainerAGV.mxEnable := FALSE;
+                            latchLeave := FALSE;
+                            operationState := 0;
+                        END_IF;
+                END_CASE;
+        END_CASE;
+    END_IF;
+
+    // Scan operation (unchanged)
+    IF btnScan THEN
+        latchScan := TRUE;
+    END_IF;
+    IF latchScan AND NOT CommData.mxABBExecuting THEN
+        ScanContainer.mxEnable := TRUE;
+        ScanContainer.mwPartno := 0; // Scan container
+        ScanContainer(); // Explicit call
+        IF ScanContainer.mxDone OR ScanContainer.mxError THEN
+            latchScan := FALSE;
+            ScanContainer.mxEnable := FALSE;
+            CommData.mxScannernoobject := TRUE; // Update visualization
+        END_IF;
+    END_IF;
+
+    // Assemble operation (unchanged)
+    IF btnAssemble THEN
+        latchAssemble := TRUE;
+    END_IF;
+    IF latchAssemble AND NOT CommData.mxABBExecuting THEN
+        Assemble.mxEnable := TRUE;
+        Assemble.mwBufferID := mwGotoBufferID;
+        Assemble.mwAssemblePartno := 0; // Adjust based on part type if needed
+        Assemble(); // Explicit call
+        IF Assemble.mxDone OR Assemble.mxError THEN
+            latchAssemble := FALSE;
+            Assemble.mxEnable := FALSE;
+        END_IF;
+    END_IF;
+
+    // Scan all buffers (modified to use PickLeave instead of Goto)
+    IF btnScanBuffers THEN
+        latchScanBuffers := TRUE;
+        scanState := 0;
+        scanBufferID := 1;
+    END_IF;
+    IF latchScanBuffers AND NOT CommData.mxABBExecuting THEN
+        CASE scanState OF
+            0: // Move to Bufferhome
+                CommData.mwABBPosXaxis := Bufferhome_X;
+                CommData.mwABBPosYaxis := Bufferhome_Y;
+                CommData.mxStartABB := TRUE;
+                IF ABS(CommData.mwXaxis - CommData.mwABBPosXaxis) <= 1 AND ABS(CommData.mwYaxis - CommData.mwABBPosYaxis) <= 1 THEN
+                    CommData.mxStartABB := FALSE;
+                    scanState := 1;
+                END_IF;
+
+            1: // Pick from buffer
+                PickLeaveBuffer.mxEnable := TRUE;
+                PickLeaveBuffer.mxPick := TRUE;
+                PickLeaveBuffer.mwBufferID := scanBufferID;
+                PickLeaveBuffer(); // Explicit call
+                IF PickLeaveBuffer.mxDone THEN
+                    PickLeaveBuffer.mxEnable := FALSE;
+                    CommData.mxGripper := TRUE;
+                    scanState := 2;
+                ELSIF PickLeaveBuffer.mxError THEN
+                    PickLeaveBuffer.mxEnable := FALSE;
+                    scanBufferID := scanBufferID + 1;
+                    IF scanBufferID > 3 THEN
+                        latchScanBuffers := FALSE;
+                    ELSE
+                        scanState := 0;
+                    END_IF;
+                END_IF;
+
+            2: // Move to Scannerhome
+                CommData.mwABBPosXaxis := Scannerhome_X;
+                CommData.mwABBPosYaxis := Scannerhome_Y;
+                CommData.mxStartABB := TRUE;
+                IF ABS(CommData.mwXaxis - CommData.mwABBPosXaxis) <= 1 AND ABS(CommData.mwYaxis - CommData.mwABBPosYaxis) <= 1 THEN
+                    CommData.mxStartABB := FALSE;
+                    scanState := 3;
+                END_IF;
+
+            3: // Place on scanner
+                PickLeaveScanner.mxEnable := TRUE;
+                PickLeaveScanner.mxPick := FALSE;
+                PickLeaveScanner(); // Explicit call
+                IF PickLeaveScanner.mxDone THEN
+                    PickLeaveScanner.mxEnable := FALSE;
+                    CommData.mxGripper := FALSE;
+                    scanState := 4;
+                ELSIF PickLeaveScanner.mxError THEN
+                    PickLeaveScanner.mxEnable := FALSE;
+                    scanState := 4;
+                END_IF;
+
+            4: // Scan
+                ScanContainer.mxEnable := TRUE;
+                ScanContainer.mwPartno := 0; // Scan container
+                ScanContainer(); // Explicit call
+                IF ScanContainer.mxDone THEN
+                    scannedColor := ScanContainer.qsColor;
+                    CASE scanBufferID OF
+                        1:
+                            GVL.BufferProducts.Storage1.Component := scannedColor;
+                            GVL.BufferProducts.Storage1.Quatity := 1;
+                        2:
+                            GVL.BufferProducts.Storage2.Component := scannedColor;
+                            GVL.BufferProducts.Storage2.Quatity := 1;
+                        3:
+                            GVL.BufferProducts.Storage3.Component := scannedColor;
+                            GVL.BufferProducts.Storage3.Quatity := 1;
+                    END_CASE;
+                    ScanContainer.mxEnable := FALSE;
+                    CommData.mxScannernoobject := TRUE;
+                    scanState := 5;
+                ELSIF ScanContainer.mxError THEN
+                    ScanContainer.mxEnable := FALSE;
+                    scanState := 5;
+                END_IF;
+
+            5: // Pick from scanner
+                PickLeaveScanner.mxEnable := TRUE;
+                PickLeaveScanner.mxPick := TRUE;
+                PickLeaveScanner(); // Explicit call
+                IF PickLeaveScanner.mxDone THEN
+                    PickLeaveScanner.mxEnable := FALSE;
+                    CommData.mxGripper := TRUE;
+                    scanState := 6;
+                ELSIF PickLeaveScanner.mxError THEN
+                    PickLeaveScanner.mxEnable := FALSE;
+                    scanState := 6;
+                END_IF;
+
+            6: // Move back to Bufferhome
+                CommData.mwABBPosXaxis := Bufferhome_X;
+                CommData.mwABBPosYaxis := Bufferhome_Y;
+                CommData.mxStartABB := TRUE;
+                IF ABS(CommData.mwXaxis - CommData.mwABBPosXaxis) <= 1 AND ABS(CommData.mwYaxis - CommData.mwABBPosYaxis) <= 1 THEN
+                    CommData.mxStartABB := FALSE;
+                    scanState := 7;
+                END_IF;
+
+            7: // Place back in buffer
+                PickLeaveBuffer.mxEnable := TRUE;
+                PickLeaveBuffer.mxPick := FALSE;
+                PickLeaveBuffer.mwBufferID := scanBufferID;
+                PickLeaveBuffer(); // Explicit call
+                IF PickLeaveBuffer.mxDone THEN
+                    PickLeaveBuffer.mxEnable := FALSE;
+                    CommData.mxGripper := FALSE;
+                    scanBufferID := scanBufferID + 1;
+                    IF scanBufferID > 3 THEN
+                        latchScanBuffers := FALSE;
+                    ELSE
+                        scanState := 0;
+                    END_IF;
+                ELSIF PickLeaveBuffer.mxError THEN
+                    PickLeaveBuffer.mxEnable := FALSE;
+                    scanBufferID := scanBufferID + 1;
+                    IF scanBufferID > 3 THEN
+                        latchScanBuffers := FALSE;
+                    ELSE
+                        scanState := 0;
+                    END_IF;
+                END_IF;
+        END_CASE;
+    END_IF;
+
+    // Request missing parts (unchanged)
+    IF btnRequestMissingParts THEN
+        latchRequestMissingParts := TRUE;
+    END_IF;
+    IF latchRequestMissingParts THEN
+        IF NOT (GVL.BufferProducts.Storage1.Component = 'Red Plate' OR
+                GVL.BufferProducts.Storage2.Component = 'Red Plate' OR
+                GVL.BufferProducts.Storage3.Component = 'Red Plate') THEN
+            GVL.qsOrderFornextAssembly := 'Red Plate';
+        ELSIF NOT (GVL.BufferProducts.Storage1.Component = 'Red Cylinder' OR
+                   GVL.BufferProducts.Storage2.Component = 'Red Cylinder' OR
+                   GVL.BufferProducts.Storage3.Component = 'Red Cylinder') THEN
+            GVL.qsOrderFornextAssembly := 'Red Cylinder';
+        ELSIF NOT (GVL.BufferProducts.Storage1.Component = 'Red Octagon' OR
+                   GVL.BufferProducts.Storage2.Component = 'Red Octagon' OR
+                   GVL.BufferProducts.Storage3.Component = 'Red Octagon') THEN
+            GVL.qsOrderFornextAssembly := 'Red Octagon';
+        END_IF;
+        latchRequestMissingParts := FALSE;
+    END_IF;
+
+    // Send assembled parts to AGV (modified to use PickLeave)
+    IF btnSendToAGV THEN
+        latchSendToAGV := TRUE;
+        GVL.qsOrderFornextAssembly := 'AssembledProduct'; // Request empty AGV
+    END_IF;
+    IF latchSendToAGV AND NOT CommData.mxABBExecuting THEN
+        IF GVL.ixAGVatStation THEN
+            CASE operationState OF
+                0: // Move to Tablehome
+                    CommData.mwABBPosXaxis := Tablehome_X;
+                    CommData.mwABBPosYaxis := Tablehome_Y;
+                    CommData.mxStartABB := TRUE;
+                    IF ABS(CommData.mwXaxis - CommData.mwABBPosXaxis) <= 1 AND ABS(CommData.mwYaxis - CommData.mwABBPosYaxis) <= 1 THEN
+                        CommData.mxStartABB := FALSE;
+                        operationState := 1;
+                    END_IF;
+
+                1: // Pick from table
+                    PickLeaveContaineronTable.mxEnable := TRUE;
+                    PickLeaveContaineronTable.mxPick := TRUE;
+                    PickLeaveContaineronTable(); // Explicit call
+                    IF PickLeaveContaineronTable.mxDone THEN
+                        PickLeaveContaineronTable.mxEnable := FALSE;
+                        CommData.mxGripper := TRUE;
+                        operationState := 2;
+                    ELSIF PickLeaveContaineronTable.mxError THEN
+                        PickLeaveContaineronTable.mxEnable := FALSE;
+                        latchSendToAGV := FALSE;
+                        operationState := 0;
+                    END_IF;
+
+                2: // Move to AGVPOShome
+                    CommData.mwABBPosXaxis := AGVPOShome_X;
+                    CommData.mwABBPosYaxis := AGVPOShome_Y;
+                    CommData.mxStartABB := TRUE;
+                    IF ABS(CommData.mwXaxis - CommData.mwABBPosXaxis) <= 1 AND ABS(CommData.mwYaxis - CommData.mwABBPosYaxis) <= 1 THEN
+                        CommData.mxStartABB := FALSE;
+                        operationState := 3;
+                    END_IF;
+
+                3: // Place on AGV
+                    PickLeaveContainerAGV.mxEnable := TRUE;
+                    PickLeaveContainerAGV.mxPick := FALSE;
+                    PickLeaveContainerAGV(); // Explicit call
+                    IF PickLeaveContainerAGV.mxDone THEN
+                        PickLeaveContainerAGV.mxEnable := FALSE;
+                        CommData.mxGripper := FALSE;
+                        GVL.qxPalletPlacedinAGV := TRUE;
+                        GVL.ixAGVLeaveStation := TRUE;
+                        latchSendToAGV := FALSE;
+                        operationState := 0;
+                    ELSIF PickLeaveContainerAGV.mxError THEN
+                        PickLeaveContainerAGV.mxEnable := FALSE;
+                        latchSendToAGV := FALSE;
+                        operationState := 0;
+                    END_IF;
+            END_CASE;
+        END_IF;
+    END_IF;
+ELSE
+    // Reset all latches and function blocks when in Auto Mode
+    latchPick := FALSE;
+    latchLeave := FALSE;
+    latchScan := FALSE;
+    latchAssemble := FALSE;
+    latchScanBuffers := FALSE;
+    latchRequestMissingParts := FALSE;
+    latchSendToAGV := FALSE;
+    operationState := 0;
+    PickLeaveBuffer.mxEnable := FALSE;
+    PickLeaveContainerAGV.mxEnable := FALSE;
+    PickLeaveContaineronTable.mxEnable := FALSE;
+    PickLeaveScanner.mxEnable := FALSE;
+    ScanContainer.mxEnable := FALSE;
+    Assemble.mxEnable := FALSE;
+END_IF;
+
+// Emergency stop handling (always active)
+IF GVL.ixEmergencyStop THEN
+    GVL.mwStationStatus := 1000;
+    latchPick := FALSE;
+    latchLeave := FALSE;
+    latchScan := FALSE;
+    latchAssemble := FALSE;
+    latchScanBuffers := FALSE;
+    latchRequestMissingParts := FALSE;
+    latchSendToAGV := FALSE;
+    operationState := 0;
+    PickLeaveBuffer.mxEnable := FALSE;
+    PickLeaveContainerAGV.mxEnable := FALSE;
+    PickLeaveContaineronTable.mxEnable := FALSE;
+    PickLeaveScanner.mxEnable := FALSE;
+    ScanContainer.mxEnable := FALSE;
+    Assemble.mxEnable := FALSE;
+END_IF;]]></ST>
+    </Implementation>
+    <LineIds Name="ManualMode">
+      <LineId Id="3455" Count="508" />
+      <LineId Id="300" Count="0" />
+    </LineIds>
+  </POU>
+</TcPlcObject>

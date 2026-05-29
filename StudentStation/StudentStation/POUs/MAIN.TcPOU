@@ -1,0 +1,41 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <POU Name="MAIN" Id="{eedc87b0-498f-42a3-9add-b62d0d4a527c}" SpecialFunc="None">
+    <Declaration><![CDATA[PROGRAM MAIN
+VAR
+	ScanContainer: ABBScanContainer;
+    PickLeaveBuffer: ABBPickLeaveBuffer;
+	
+	
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[GVL.mwStationID := 100;
+AutomationLibrary();
+Visualaisation_Control();
+RobotPosTracker();
+SensorSimulation();
+ScanContainer();
+PickLeaveBuffer();
+
+IF GVL.bAutoMode THEN
+   AutoMode();
+ELSE
+    ManualMode();
+END_IF
+
+// Update HMI
+HMIUpdates();
+]]></ST>
+    </Implementation>
+    <LineIds Name="MAIN">
+      <LineId Id="58" Count="0" />
+      <LineId Id="47" Count="3" />
+      <LineId Id="56" Count="0" />
+      <LineId Id="55" Count="0" />
+      <LineId Id="60" Count="7" />
+      <LineId Id="59" Count="0" />
+      <LineId Id="57" Count="0" />
+    </LineIds>
+  </POU>
+</TcPlcObject>

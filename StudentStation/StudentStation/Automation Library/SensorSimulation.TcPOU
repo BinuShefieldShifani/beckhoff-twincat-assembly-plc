@@ -1,0 +1,161 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.12">
+  <POU Name="SensorSimulation" Id="{023779a6-f856-4846-bfdd-8ceb046a3045}" SpecialFunc="None">
+    <Declaration><![CDATA[PROGRAM SensorSimulation
+VAR
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[IF CommData.nColorScannerContainer<>COLOR.TRANS AND (CommData.nColorScannerContainer = CommData.nColorScannerPlate) AND (CommData.nColorScannerContainer = CommData.nColorScannerCyl OR (CommData.nColorScannerContainer = CommData.nColorScannerOct)) THEN
+		IF CommData.nColorScannerContainer = COLOR.YELLOW THEN
+			GVL.ixInductiveSensor1:=0;
+			GVL.ixInductiveSensor2:=0;
+			GVL.ixInductiveSensor3:=1;
+			GVL.ixInductiveSensor4:=0;
+		ELSIF CommData.nColorScannerContainer = COLOR.RED THEN
+			GVL.ixInductiveSensor1:=0;
+			GVL.ixInductiveSensor2:=0;
+			GVL.ixInductiveSensor3:=1;
+			GVL.ixInductiveSensor4:=1;
+		ELSIF CommData.nColorScannerContainer = COLOR.BLUE THEN
+			GVL.ixInductiveSensor1:=0;
+			GVL.ixInductiveSensor2:=0;
+			GVL.ixInductiveSensor3:=0;
+			GVL.ixInductiveSensor4:=1;
+		END_IF
+ELSIF CommData.nColorScannerContainer = COLOR.BLUE THEN
+	IF CommData.nColorScannerCyl<>COLOR.TRANS THEN
+		GVL.ixInductiveSensor1:=0;
+		GVL.ixInductiveSensor2:=1;
+		GVL.ixInductiveSensor3:=0;
+		GVL.ixInductiveSensor4:=1;
+	ELSIF CommData.nColorScannerOct<>COLOR.TRANS THEN
+		GVL.ixInductiveSensor1:=0;
+		GVL.ixInductiveSensor2:=1;
+		GVL.ixInductiveSensor3:=1;
+		GVL.ixInductiveSensor4:=0;
+	ELSIF CommData.nColorScannerPlate<>COLOR.TRANS THEN
+		GVL.ixInductiveSensor1:=0;
+		GVL.ixInductiveSensor2:=1;
+		GVL.ixInductiveSensor3:=1;
+		GVL.ixInductiveSensor4:=1;
+	ELSE
+		GVL.ixInductiveSensor1:=0;
+		GVL.ixInductiveSensor2:=0;
+		GVL.ixInductiveSensor3:=0;
+		GVL.ixInductiveSensor4:=1;
+	END_IF 
+ELSIF CommData.nColorScannerContainer = COLOR.YELLOW THEN
+	IF CommData.nColorScannerCyl<>COLOR.TRANS THEN
+		GVL.ixInductiveSensor1:=1;
+		GVL.ixInductiveSensor2:=0;
+		GVL.ixInductiveSensor3:=0;
+		GVL.ixInductiveSensor4:=1;
+	ELSIF CommData.nColorScannerOct<>COLOR.TRANS THEN
+		GVL.ixInductiveSensor1:=1;
+		GVL.ixInductiveSensor2:=0;
+		GVL.ixInductiveSensor3:=1;
+		GVL.ixInductiveSensor4:=0;
+	ELSIF CommData.nColorScannerPlate<>COLOR.TRANS THEN
+		GVL.ixInductiveSensor1:=1;
+		GVL.ixInductiveSensor2:=0;
+		GVL.ixInductiveSensor3:=1;
+		GVL.ixInductiveSensor4:=1;
+	ELSE
+		GVL.ixInductiveSensor1:=0;
+		GVL.ixInductiveSensor2:=0;
+		GVL.ixInductiveSensor3:=1;
+		GVL.ixInductiveSensor4:=0;
+	END_IF 
+ELSIF CommData.nColorScannerContainer = COLOR.RED THEN
+	IF CommData.nColorScannerCyl<>COLOR.TRANS THEN
+		GVL.ixInductiveSensor1:=1;
+		GVL.ixInductiveSensor2:=1;
+		GVL.ixInductiveSensor3:=0;
+		GVL.ixInductiveSensor4:=1;
+	ELSIF CommData.nColorScannerOct<>COLOR.TRANS THEN
+		GVL.ixInductiveSensor1:=1;
+		GVL.ixInductiveSensor2:=1;
+		GVL.ixInductiveSensor3:=1;
+		GVL.ixInductiveSensor4:=0;
+	ELSIF CommData.nColorScannerPlate<>COLOR.TRANS THEN
+		GVL.ixInductiveSensor1:=1;
+		GVL.ixInductiveSensor2:=1;
+		GVL.ixInductiveSensor3:=1;
+		GVL.ixInductiveSensor4:=1;
+	ELSE
+		GVL.ixInductiveSensor1:=0;
+		GVL.ixInductiveSensor2:=0;
+		GVL.ixInductiveSensor3:=1;
+		GVL.ixInductiveSensor4:=1;
+	END_IF 	
+ELSIF CommData.nColorScannerContainer = COLOR.GREEN THEN
+		IF CommData.nColorScannerCyl<>COLOR.TRANS THEN
+		GVL.ixInductiveSensor1:=0;
+		GVL.ixInductiveSensor2:=0;
+		GVL.ixInductiveSensor3:=0;
+		GVL.ixInductiveSensor4:=0;
+	ELSIF CommData.nColorScannerOct<>COLOR.TRANS THEN
+		GVL.ixInductiveSensor1:=1;
+		GVL.ixInductiveSensor2:=0;
+		GVL.ixInductiveSensor3:=0;
+		GVL.ixInductiveSensor4:=0;
+	ELSIF CommData.nColorScannerPlate<>COLOR.TRANS THEN
+		GVL.ixInductiveSensor1:=0;
+		GVL.ixInductiveSensor2:=1;
+		GVL.ixInductiveSensor3:=0;
+		GVL.ixInductiveSensor4:=0;
+	ELSE
+		GVL.ixInductiveSensor1:=1;
+		GVL.ixInductiveSensor2:=1;
+		GVL.ixInductiveSensor3:=0;
+		GVL.ixInductiveSensor4:=0;
+	END_IF 	
+ELSE
+	GVL.ixInductiveSensor1:=0;
+	GVL.ixInductiveSensor2:=0;
+	GVL.ixInductiveSensor3:=0;
+	GVL.ixInductiveSensor4:=0;
+END_IF
+IF CommData.mwXaxis <> CommData.ABBPostions.Tablehome.X OR CommData.mwYaxis <> CommData.ABBPostions.Tablehome.Y THEN
+	gvl.ixInductiveSensorinTool:=FALSE;
+END_IF]]></ST>
+    </Implementation>
+    <LineIds Name="SensorSimulation">
+      <LineId Id="150" Count="15" />
+      <LineId Id="149" Count="0" />
+      <LineId Id="5" Count="0" />
+      <LineId Id="131" Count="0" />
+      <LineId Id="16" Count="2" />
+      <LineId Id="14" Count="0" />
+      <LineId Id="25" Count="3" />
+      <LineId Id="21" Count="0" />
+      <LineId Id="30" Count="3" />
+      <LineId Id="29" Count="0" />
+      <LineId Id="74" Count="0" />
+      <LineId Id="78" Count="2" />
+      <LineId Id="77" Count="0" />
+      <LineId Id="15" Count="0" />
+      <LineId Id="35" Count="0" />
+      <LineId Id="37" Count="14" />
+      <LineId Id="82" Count="3" />
+      <LineId Id="81" Count="0" />
+      <LineId Id="36" Count="0" />
+      <LineId Id="34" Count="0" />
+      <LineId Id="53" Count="14" />
+      <LineId Id="87" Count="3" />
+      <LineId Id="86" Count="0" />
+      <LineId Id="52" Count="0" />
+      <LineId Id="94" Count="0" />
+      <LineId Id="96" Count="19" />
+      <LineId Id="95" Count="0" />
+      <LineId Id="69" Count="0" />
+      <LineId Id="71" Count="2" />
+      <LineId Id="70" Count="0" />
+      <LineId Id="7" Count="0" />
+      <LineId Id="117" Count="0" />
+      <LineId Id="123" Count="0" />
+      <LineId Id="119" Count="0" />
+    </LineIds>
+  </POU>
+</TcPlcObject>

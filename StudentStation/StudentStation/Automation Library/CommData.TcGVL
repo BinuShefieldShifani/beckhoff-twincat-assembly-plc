@@ -1,0 +1,84 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <GVL Name="CommData" Id="{1b830102-cc50-46d2-927d-3bd7f5364267}">
+    <Declaration><![CDATA[{attribute 'qualified_only'}
+VAR_GLOBAL
+	msProductNames : ARRAY[1..13] OF STRING := ['BLUECYLINDER', 'BLUEOCTAGON', 'BLUEPLATE', 'BLUECONTAINER', 'YELLOWCYLINDER', 'YELLOWOCTAGON', 'YELLOWPLATE','YELLOWCONTAINER', 'REDCYLINDER', 'REDOCTAGON', 'REDPLATE', 'REDCONTAINER' ];
+	mxRequestAGV: BOOL;
+	mxAGVOutsideStation: BOOL;
+	mxAGVLeaveStation: BOOL;
+	mwAGVinStationPOS: INT := -700;
+	mwAGVinOutsidePOS: INT := 0;
+	mwCurrentAGVPOS: INT;
+	ABBPostions: ABBPositions := (Bufferhome := (X := -185, Y := 250), Scannerhome := (X := -185, Y := 180), Tablehome := (X := -185, Y :=350), AGVPOShome := (X := 315, Y := 180), Storage1 := (X := -315, Y := 180), Storage2 := (X := -315, Y := 350), Storage3 := (X := -60, Y := 180));
+	mxOnlineMode: BOOL;
+	mxABBExecuting: BOOL;
+	mwXaxis: INT;
+	mwYaxis: INT;
+	mxGripper: BOOL;
+	mwABBPosXaxis: INT;
+	mwABBPosYaxis: INT;
+	mxStartABB: BOOL;
+	mxScannernoobject:BOOL;
+	mxWaitingforSensorinput:BOOL;
+	mxNewBookingrequest: BOOL;
+	
+	
+	//Robot Control Signals
+	mxRobotOnline AT %I*:BOOL;
+	msRobotLastPos:STRING;
+	qwOrderRobot AT %Q*:DINT;
+	iwReplyRobot AT %I*:DINT;
+	qxPLCStrobe AT %Q*:BOOL;
+	ixRobotStrobe AT %I*:BOOL;
+	iwProgressRobot AT %I*: INT;
+	maOrderMaker: ARRAY[1..6] OF INT;
+	
+	
+	//AGV options
+	mxAllienAGV: BOOL;
+	mxStupidAGV: BOOL;
+	mxAdvancedAGV:BOOL;
+	mxPartialAGV:BOOL;
+	msStationStatus: STRING(10);  // String to display station status
+	
+		// Color variables
+	aColorChose:ARRAY[1..5] OF STRING:=['None', 'RED', 'GREEN', 'BLUE', 'YELLOW'];
+	
+	nColorBuff1Plate:DWORD:= COLOR.BLUE;
+	nColorBuff1Cyl:DWORD:= COLOR.TRANS;
+	nColorBuff1Oct:DWORD:= COLOR.TRANS;
+	nColorBuff1Container:DWORD:= COLOR.BLUE;
+	
+	nColorBuff2Plate:DWORD:= COLOR.TRANS;
+	nColorBuff2Cyl:DWORD:= COLOR.TRANS;
+	nColorBuff2Oct:DWORD:= COLOR.BLUE;
+	nColorBuff2Container:DWORD:= COLOR.BLUE;
+	
+	nColorBuff3Plate:DWORD:= COLOR.TRANS;
+	nColorBuff3Cyl:DWORD:= COLOR.BLUE;
+	nColorBuff3Oct:DWORD:= COLOR.TRANS;
+	nColorBuff3Container:DWORD:= COLOR.BLUE;
+	
+	nColorAssemblyPlate:DWORD:= COLOR.TRANS;
+	nColorAssemblyCyl:DWORD:= COLOR.TRANS;
+	nColorAssemblyOct:DWORD:= COLOR.TRANS;
+	nColorAssemblyContainer:DWORD:= COLOR.TRANS;
+	
+	nColorAGVPlate:DWORD:= COLOR.TRANS;
+	nColorAGVCyl:DWORD:= COLOR.TRANS;
+	nColorAGVOct:DWORD:= COLOR.TRANS;
+	nColorAGVContainer:DWORD:= COLOR.TRANS;
+	
+	nColorScannerPlate:DWORD:= COLOR.TRANS;
+	nColorScannerCyl:DWORD:= COLOR.TRANS;
+	nColorScannerOct:DWORD:= COLOR.TRANS;
+	nColorScannerContainer:DWORD:= COLOR.TRANS;
+	
+	nColorToolPlate:DWORD:= COLOR.TRANS;
+	nColorToolCyl:DWORD:= COLOR.TRANS;
+	nColorToolOct:DWORD:= COLOR.TRANS;
+	nColorToolContainer:DWORD:= COLOR.TRANS;
+END_VAR]]></Declaration>
+  </GVL>
+</TcPlcObject>

@@ -1,0 +1,17 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.12">
+  <DUT Name="COLOR" Id="{7108f37f-64fa-4975-89cb-8c794ebb0083}">
+    <Declaration><![CDATA[{attribute 'qualified_only'}
+{attribute 'strict'}
+TYPE COLOR :
+(
+	TRANS := 16#008FE03F,
+	RED:=16#FFFF0000,
+	GREEN:=16#FF00FF00,
+	BLUE:=16#FF0000FF,
+	YELLOW:=16#FFFFFF00
+)DWORD;
+END_TYPE
+]]></Declaration>
+  </DUT>
+</TcPlcObject>

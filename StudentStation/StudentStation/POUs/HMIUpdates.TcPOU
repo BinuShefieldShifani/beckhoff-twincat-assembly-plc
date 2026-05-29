@@ -1,0 +1,77 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <POU Name="HMIUpdates" Id="{bb186524-8e7d-4e1d-9dc6-3b0d17659df1}" SpecialFunc="None">
+    <Declaration><![CDATA[PROGRAM HMIUpdates
+VAR
+// Display variables (to be added to visualization)
+    displayStationStatus: STRING;
+    displayBuffer1: STRING;
+    displayBuffer2: STRING;
+    displayBuffer3: STRING;
+    displayOrder: STRING;
+    displayAssemblyStatus: STRING; // New display for assembly status
+
+    // Temporary variables for assembly status
+    plateStatus: STRING;
+    cylinderStatus: STRING;
+    octagonStatus: STRING;
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[// Update HMI display variables
+displayOrder := GVL.qsOrderFornextAssembly;
+
+// Update buffer displays
+displayBuffer1 := CONCAT(GVL.BufferProducts.Storage1.Component, CONCAT(' (', CONCAT(INT_TO_STRING(GVL.BufferProducts.Storage1.Quatity), ')')));
+displayBuffer2 := CONCAT(GVL.BufferProducts.Storage2.Component, CONCAT(' (', CONCAT(INT_TO_STRING(GVL.BufferProducts.Storage2.Quatity), ')')));
+displayBuffer3 := CONCAT(GVL.BufferProducts.Storage3.Component, CONCAT(' (', CONCAT(INT_TO_STRING(GVL.BufferProducts.Storage3.Quatity), ')')));
+
+// Update assembly status display
+// Determine Plate status
+IF GVL.BufferProducts.Storage1.Component = 'Red Plate' OR 
+   GVL.BufferProducts.Storage2.Component = 'Red Plate' OR 
+   GVL.BufferProducts.Storage3.Component = 'Red Plate' THEN
+    plateStatus := 'Done';
+ELSE
+    plateStatus := 'Missing';
+END_IF;
+
+// Determine Cylinder status
+IF GVL.BufferProducts.Storage1.Component = 'Red Cylinder' OR 
+   GVL.BufferProducts.Storage2.Component = 'Red Cylinder' OR 
+   GVL.BufferProducts.Storage3.Component = 'Red Cylinder' THEN
+    cylinderStatus := 'Done';
+ELSE
+    cylinderStatus := 'Missing';
+END_IF;
+
+// Determine Octagon status
+IF GVL.BufferProducts.Storage1.Component = 'Red Octagon' OR 
+   GVL.BufferProducts.Storage2.Component = 'Red Octagon' OR 
+   GVL.BufferProducts.Storage3.Component = 'Red Octagon' THEN
+    octagonStatus := 'Done';
+ELSE
+    octagonStatus := 'Missing';
+END_IF;
+
+// Build the displayAssemblyStatus string
+displayAssemblyStatus := CONCAT('Plate: ', plateStatus);
+displayAssemblyStatus := CONCAT(displayAssemblyStatus, CONCAT(', Cylinder: ', cylinderStatus));
+displayAssemblyStatus := CONCAT(displayAssemblyStatus, CONCAT(', Octagon: ', octagonStatus));
+
+// Update station status display
+CASE GVL.mwStationStatus OF
+    0: displayStationStatus := 'Idle';
+    100: displayStationStatus := 'Ready to Work';
+    300: displayStationStatus := 'Booked and Busy';
+    400: displayStationStatus := 'Manual Mode';
+    1000: displayStationStatus := 'Emergency Stop';
+    ELSE displayStationStatus := 'Unknown';
+END_CASE;]]></ST>
+    </Implementation>
+    <LineIds Name="HMIUpdates">
+      <LineId Id="699" Count="48" />
+      <LineId Id="16" Count="0" />
+    </LineIds>
+  </POU>
+</TcPlcObject>
